@@ -67,6 +67,8 @@ button.send:disabled{opacity:.6;cursor:wait}
 .msg.err{display:block;color:var(--warn);border:1.5px solid var(--warn)}
 .done{display:none;background:var(--card);border:1.5px solid var(--ok);border-radius:14px;padding:26px}
 .done .no{font:800 1.8rem Cairo,sans-serif;color:var(--ok);direction:ltr;display:inline-block}
+[aria-invalid=true]{border-color:var(--warn)!important;outline:2px solid var(--warn);outline-offset:2px}
+.toast{position:fixed;inset-inline:16px;bottom:16px;margin:0 auto;max-width:520px;background:#b42318;color:#fff;padding:12px 16px;border-radius:10px;font-weight:600;display:none;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .trap{position:absolute;left:-9999px;height:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 </style>
@@ -88,25 +90,29 @@ button.send:disabled{opacity:.6;cursor:wait}
   <form id="f" novalidate>
     <div class="notice" data-i="notice"></div>
     <div class="row">
-      <div class="f"><label for="name" data-i="name"></label><input id="name" name="name" required maxlength="80" autocomplete="name"></div>
       <div class="f"><label for="role" data-i="role"></label><select id="role" name="role" required></select></div>
+      <div class="f"><label for="name"></label><input id="name" name="name" required maxlength="80" autocomplete="name">
+        <div class="hint" id="nameHint"></div></div>
     </div>
     <div class="row">
       <div class="f"><label for="grade" data-i="grade"></label><select id="grade" name="grade" required></select></div>
-      <div class="f"><label for="platform" data-i="platform"></label><select id="platform" name="platform" required></select></div>
+      <div class="f"><label for="section" data-i="section"></label><select id="section" name="section"></select></div>
     </div>
-    <div class="f"><label for="platformEmail" data-i="platformEmail"></label><input id="platformEmail" name="platformEmail" maxlength="120" dir="ltr" autocomplete="off">
-      <div class="hint" data-i="platformEmailHint"></div></div>
     <div class="row">
-      <div class="f"><label for="email" data-i="email"></label><input id="email" name="email" type="email" required maxlength="120" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
+      <div class="f"><label for="platform" data-i="platform"></label><select id="platform" name="platform" required></select></div>
+      <div class="f"><label for="type" data-i="type"></label><select id="type" name="type" required></select></div>
+    </div>
+    <div class="f"><label for="email" data-i="email"></label><input id="email" name="email" type="email" required maxlength="120" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
         <div class="notice" data-i="emailNotice"></div>
         <div class="hint" data-i="emailHint"></div>
         <div class="hint warn" id="emailWarn" role="alert"></div>
         <label class="chk"><input type="checkbox" id="confirmEmail" name="confirmEmail"><span data-i="confirmEmail"></span></label></div>
+    <div class="row">
+      <div class="f"><label for="platformEmail" data-i="platformEmail"></label><input id="platformEmail" name="platformEmail" maxlength="120" dir="ltr" autocomplete="off">
+      <div class="hint" data-i="platformEmailHint"></div></div>
       <div class="f"><label for="phone" data-i="phone"></label><input id="phone" name="phone" type="tel" maxlength="20" dir="ltr" autocomplete="tel"></div>
     </div>
     <div class="row">
-      <div class="f"><label for="type" data-i="type"></label><select id="type" name="type" required></select></div>
       <div class="f"><label for="priority" data-i="priority"></label><select id="priority" name="priority"></select></div>
     </div>
     <div class="f"><label for="desc" data-i="desc"></label><textarea id="desc" name="desc" maxlength="1500"></textarea>
@@ -126,10 +132,12 @@ button.send:disabled{opacity:.6;cursor:wait}
   </section>
 </main>
 
+<div class="toast" id="toast" role="alert"></div>
 <script>
 /* ====== عدّل هذه القيم فقط / Edit these values only ====== */
 const SCHOOL = {ar:"مدرسة دار العلوم الخاصة", en:"Dar Al-Uloom Private School"};
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvfS6Mbi24F0_NEOblSJHuLTvPtZCDGxWQLXsQ-irPvF6twNtTVkzJlk5gOWWj3_r6Qw/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz4ORU_wsP1zh80sd5wT0u27dSjmC0_EN4XB6ZTZhobsAwVkQXjyFu5vSsmsP_z0wuw/exec";
+const STAFF = "معلم / إداري";   // قيمة الصف التي لا تحتاج شعبة
 const SCHOOL_DOMAINS = [];   // اختياري: نطاق حساب الوزارة إن عرفته لتنبيه أدق، مثل ["example.gov"]. غير ضروري لأن أي بريد غير Gmail مرفوض   // رابط Web App من Apps Script
 // en = الاسم بالإنجليزية، icon / icon_en = الحرف داخل الأيقونة
 const PLATFORMS = [
@@ -144,14 +152,19 @@ const GRADES = [["الأول","Grade 1"],["الثاني","Grade 2"],["الثال
 /* ======================================================== */
 
 const OPTS = {
-  role: [["طالب","Student"],["ولي أمر","Parent"],["معلم / إداري","Teacher / Staff"]],
+  role: [["طالب","Student"],["ولي أمر","Parent"],["معلم","Teacher"]],
   type: [["تسجيل الدخول","Login"],["نسيت كلمة المرور","Forgot password"],["خطأ تقني","Technical error"],["الواجبات","Assignments"],["الاجتماعات","Meetings"],["أخرى","Other"]],
   priority: [["عادي","Normal"],["عاجل","Urgent"]]
 };
 const T = {
 ar:{title:"الدعم الفني",eyebrow:"مركز الدعم الفني",lead:"اختر المنصة، واكتب لنا ما حدث أو أرفق صورة للمشكلة، وسيتواصل معك الفريق المختص.",
  trust1:"رد خلال 24 ساعة عمل",trust2:"إشعار على بريدك عند الحل",trust3:"لن نطلب كلمة المرور أبداً",step1:"اختر المنصة",step2:"أخبرنا بالمشكلة",
- notice:"لا تكتب كلمة المرور في هذا النموذج. لن يطلبها منك أحد.",name:"الاسم الكامل",role:"صفتك",grade:"الصف",platform:"المنصة",email:"البريد الشخصي للتواصل (Gmail) – إجباري",
+ notice:"لا تكتب كلمة المرور في هذا النموذج. لن يطلبها منك أحد.",name:"اسم الطالب الثلاثي",role:"صفتك",grade:"الصف",platform:"المنصة",email:"البريد الشخصي للتواصل (Gmail) – إجباري",
+ section:"الشعبة",
+ errMulti:"ينقصك {n} حقول إجبارية، وهي مظلّلة بالأحمر.",
+ nameDefault:"الاسم الثلاثي",nameStudent:"اسم الطالب الثلاثي",nameParent:"اسم الطالب الثلاثي (ابنك / ابنتك)",nameTeacher:"اسم المعلم",
+ nameHintParent:"اكتب اسم الطالب وليس اسمك.",nameHintTeacher:"اكتب اسمك الكامل.",
+ errName3:"اكتب اسم الطالب الثلاثي (ثلاث كلمات على الأقل)، وليس اسم ولي الأمر.",errName2:"اكتب اسمك الكامل (كلمتان على الأقل).",
  emailNotice:"مهم: اكتب هنا بريدك الشخصي من Gmail (مثل name@gmail.com) الذي تفتحه أنت. لا تكتب حساب الوزارة الذي تدخل به إلى المنصات، لأن مشكلتك قد تكون في الدخول إليه ولن نتمكن من الوصول إليك.",
  warnSchool:"هذا يبدو حساب الوزارة. اكتب بريدك الشخصي من Gmail بدلاً منه.",warnNotGmail:"هذا ليس بريد Gmail. إن كان حساب الوزارة فاكتب بدلاً منه بريدك الشخصي الذي ينتهي بـ @gmail.com.",
  confirmEmail:"هذا بريدي الشخصي وأستطيع فتحه الآن",errConfirm:"أكّد أن البريد شخصي وأنك تستطيع فتحه.",
@@ -159,13 +172,18 @@ ar:{title:"الدعم الفني",eyebrow:"مركز الدعم الفني",lead:
  descHint:"متى بدأت؟ وما الرسالة التي ظهرت لك إن وُجدت؟",shot:"صورة للمشكلة – إجباري",
  shotHint:"لقطة شاشة أو صورة للخطأ. تأكد أنها لا تُظهر كلمة المرور.",send:"إرسال الطلب",sending:"جارٍ الإرسال…",choose:"اختر",
  doneTitle:"تم استلام طلبك",doneNo:"رقم الطلب:",doneMsg:"سيصلك إيميل بتأكيد الاستلام، وسنتعامل مع المشكلة خلال 24 ساعة عمل. وعند حلها سنراسلك على بريدك.",
- again:"إرسال طلب آخر",ticketMail:"سيصلك على بريدك",errReq:"أكمل الحقول المطلوبة: كل الحقول ما عدا الجوال.",
+ again:"إرسال طلب آخر",ticketMail:"سيصلك على بريدك",errReq:"أكمل الحقول الإجبارية قبل الإرسال.",
  errEmail:"اكتب بريدك الشخصي من Gmail (ينتهي بـ @gmail.com) وليس حساب الوزارة.",errNoShot:"أرفق صورة للمشكلة (لقطة شاشة للخطأ).",errFile:"الملف المرفق يجب أن يكون صورة.",
  errNoUrl:"الصفحة غير مربوطة بعد. أضف رابط Apps Script في المتغير SCRIPT_URL.",errSend:"تعذّر إرسال الطلب. حاول مرة أخرى بعد قليل",
  errImg:"تعذّر قراءة الصورة، جرّب صورة بصيغة JPG أو PNG.",logoAlt:"شعار مدرسة دار العلوم الخاصة",modeLabel:"تغيير المظهر بين الفاتح والداكن",langBtn:"EN",langLabel:"English"},
 en:{title:"Tech Support",eyebrow:"Technical support center",lead:"Choose the platform, then tell us what happened or attach a screenshot. Our team will get back to you.",
  trust1:"Reply within 24 working hours",trust2:"Email when it's fixed",trust3:"We never ask for your password",step1:"Choose the platform",step2:"Tell us about the problem",
- notice:"Don't write your password in this form. No one will ask for it.",name:"Full name",role:"You are",grade:"Grade",platform:"Platform",email:"Personal email for contact (Gmail) – required",
+ notice:"Don't write your password in this form. No one will ask for it.",name:"Student's full name (three names)",role:"You are",grade:"Grade",platform:"Platform",email:"Personal email for contact (Gmail) – required",
+ section:"Section",
+ errMulti:"{n} required fields are missing. They're highlighted in red.",
+ nameDefault:"Full name (three names)",nameStudent:"Student's full name (three names)",nameParent:"Your child's full name (three names)",nameTeacher:"Teacher's name",
+ nameHintParent:"Write the student's name, not your own.",nameHintTeacher:"Enter your full name.",
+ errName3:"Enter the student's full three-part name (at least three words), not the parent's name.",errName2:"Enter your full name (at least two words).",
  emailNotice:"Important: enter your personal Gmail address here (like name@gmail.com), one you can open yourself. Don\'t enter the Ministry account you use to log in to the platforms: your problem may be signing in to it, and we wouldn\'t be able to reach you.",
  warnSchool:"This looks like the Ministry account. Please enter your personal Gmail instead.",warnNotGmail:"This isn\'t a Gmail address. If it\'s your Ministry account, enter your personal address ending in @gmail.com instead.",
  confirmEmail:"This is my own Gmail and I can open it",errConfirm:"Please confirm the email is personal and that you can open it.",
@@ -173,7 +191,7 @@ en:{title:"Tech Support",eyebrow:"Technical support center",lead:"Choose the pla
  descHint:"When did it start? What message did you see, if any?",shot:"Screenshot of the problem – required",
  shotHint:"A screenshot or photo of the error. Make sure it doesn't show your password.",send:"Send request",sending:"Sending…",choose:"Select",
  doneTitle:"Request received",doneNo:"Ticket number:",doneMsg:"You'll get a confirmation email, and we'll handle it within 24 working hours. We'll email you when it's solved.",
- again:"Send another request",ticketMail:"It will arrive by email",errReq:"Complete the required fields: all except mobile.",
+ again:"Send another request",ticketMail:"It will arrive by email",errReq:"Please complete the required fields.",
  errEmail:"Enter your personal Gmail address (ending in @gmail.com), not the Ministry account.",errNoShot:"Attach a screenshot of the problem.",errFile:"The attached file must be an image.",
  errNoUrl:"The page isn't connected yet. Add the Apps Script URL in SCRIPT_URL.",errSend:"Couldn't send the request. Try again shortly",
  errImg:"Couldn't read the image. Try a JPG or PNG.",logoAlt:"Dar Al-Uloom Private School logo",modeLabel:"Switch between light and dark mode",langBtn:"عربي",langLabel:"العربية"}
@@ -226,10 +244,11 @@ function applyLang(){
   $("btn").textContent = t("send");
   fillSel("role", OPTS.role.map(([v, e]) => [v, e]), true);
   fillSel("grade", GRADES.map(([v, e]) => [v, e]), true);
+  fillSel("section", [["1","1"],["2","2"],["3","3"],["4","4"]], true);
   fillSel("type", OPTS.type.map(([v, e]) => [v, e]), true);
   fillSel("priority", OPTS.priority.map(([v, e]) => [v, e]), false);
   fillSel("platform", PLATFORMS.map(p => [p.name, p.en || p.name, p.name]), true);
-  buildTiles(); paintMode(); checkEmail();
+  buildTiles(); paintMode(); checkEmail(); syncSection(); syncName();
 }
 function checkEmail(){
   const v = $("email").value.trim().toLowerCase(), w = $("emailWarn"); let m = "";
@@ -242,6 +261,20 @@ function checkEmail(){
 }
 $("email").addEventListener("input", () => { $("emailWarn").style.display = "none"; });
 $("email").addEventListener("change", checkEmail);
+function syncName(){
+  const r = $("role").value, k = r === "معلم" ? "Teacher" : r === "ولي أمر" ? "Parent" : r === "طالب" ? "Student" : "Default";
+  document.querySelector('label[for=name]').textContent = t("name" + k);
+  $("nameHint").textContent = T[LANG]["nameHint" + k] || "";
+}
+$("role").addEventListener("change", () => {
+  syncName();
+  if ($("role").value === "معلم") { $("grade").value = STAFF; syncSection(); }
+});
+function syncSection(){
+  const staff = $("grade").value === STAFF;
+  $("section").disabled = staff; if (staff) $("section").value = "";
+}
+$("grade").addEventListener("change", syncSection);
 $("platform").onchange = e => choose(e.target.value);
 applyLang();
 const pre = new URLSearchParams(location.search).get("platform");
@@ -261,23 +294,45 @@ function shrink(file){
     img.src = u;
   });
 }
+let toastT;
+function toast(m){ const e = $("toast"); e.textContent = m; e.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => { e.style.display = "none"; }, 5000); }
+function reject(list){
+  const ids = [...new Set(list.map(x => x[0]))];
+  ids.forEach(id => $(id).setAttribute("aria-invalid", "true"));
+  const m = ids.length > 1 ? t("errMulti").replace("{n}", ids.length) : t(list[0][1]);
+  fail(m); toast(m);
+  const el = $(ids[0]); el.scrollIntoView({behavior:"smooth", block:"center"});
+  try { el.focus({preventScroll:true}); } catch (x) {}
+}
+function bad(id, key){
+  const el = $(id); el.setAttribute("aria-invalid", "true"); fail(t(key));
+  el.scrollIntoView({behavior:"smooth", block:"center"});
+  try { el.focus({preventScroll:true}); } catch (x) {}
+}
+function clearBad(){ document.querySelectorAll("[aria-invalid]").forEach(el => el.removeAttribute("aria-invalid")); }
+["input","change"].forEach(ev => $("f").addEventListener(ev, e => e.target.removeAttribute && e.target.removeAttribute("aria-invalid")));
 function fail(m){ const e = $("msg"); e.className = "msg err"; e.textContent = m; }
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
   $("msg").className = "msg";
+  clearBad();
   const d = Object.fromEntries(new FormData($("f")));
-  for (const k of ["name","role","grade","platform","email","type"]) {
-    if (!String(d[k]||"").trim()) return fail(t("errReq"));
-  }
-  if (!/^[^@\s]+@(gmail|googlemail)\.com$/i.test(d.email.trim())) return fail(t("errEmail"));
-  if (!$("confirmEmail").checked) return fail(t("errConfirm"));
-  const file = $("shot").files[0];
-  if (!file) return fail(t("errNoShot"));
-  if (file) {
-    if (!/^image\//.test(file.type)) return fail(t("errFile"));
-    try { d.image = await shrink(file); } catch (x) { return fail(x.message); }
-  }
+  const v = id => String(d[id] || "").trim();
+  const list = [], need = (id, key, ok) => { if (!ok) list.push([id, key]); };
+  const isT = d.role === "معلم", file = $("shot").files[0];
+  need("role", "errReq", v("role"));
+  need("name", isT ? "errName2" : "errName3", v("name").split(/\s+/).filter(Boolean).length >= (isT ? 2 : 3));
+  need("grade", "errReq", v("grade"));
+  need("section", "errReq", d.grade === STAFF || v("section"));
+  need("platform", "errReq", v("platform"));
+  need("type", "errReq", v("type"));
+  need("email", "errEmail", /^[^@\s]+@(gmail|googlemail)\.com$/i.test(v("email")));
+  need("confirmEmail", "errConfirm", $("confirmEmail").checked);
+  need("shot", "errNoShot", file);
+  if (file) need("shot", "errFile", /^image\//.test(file.type));
+  if (list.length) return reject(list);          // رفض فوري قبل أي معالجة أو اتصال
+  try { d.image = await shrink(file); } catch (x) { return bad("shot", "errImg"); }
   if (!SCRIPT_URL) return fail(t("errNoUrl"));
 
   $("btn").disabled = true; $("btn").textContent = t("sending");
