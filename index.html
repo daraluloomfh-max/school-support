@@ -83,6 +83,7 @@ button.send:disabled{opacity:.6;cursor:wait}
   <ul class="trust"><li data-i="trust1"></li><li data-i="trust2"></li><li data-i="trust3"></li></ul>
 </div></header>
 <main class="wrap">
+  <div id="reqView">
   <h2><span class="n">1</span><span data-i="step1"></span></h2>
   <div class="tiles" id="tiles"></div>
 
@@ -123,7 +124,20 @@ button.send:disabled{opacity:.6;cursor:wait}
     <button class="send" id="btn" type="submit"></button>
     <div class="msg" id="msg" role="alert"></div>
   </form>
-
+  </div>
+  <div id="replyView" style="display:none">
+  <h2><span data-i="replyTitle"></span></h2>
+  <p><span data-i="replyTicket"></span> <b class="no" id="rTicket" style="direction:ltr;display:inline-block"></b></p>
+  <div class="notice" id="rMsgBox" style="display:none"><b data-i="replyMsgLabel"></b><div id="rMsg" style="white-space:pre-wrap"></div></div>
+  <form id="rf" novalidate>
+    <div class="f"><label for="rText" data-i="replyText"></label><textarea id="rText" maxlength="1500"></textarea>
+      <div class="hint" data-i="replyTextHint"></div></div>
+    <div class="f"><label for="rShot" data-i="replyShot"></label><input id="rShot" type="file" accept="image/*"></div>
+    <button class="send" id="rBtn" type="submit"></button>
+    <div class="msg" id="rErr" role="alert"></div>
+  </form>
+  <section class="done" id="rDone" aria-live="polite"><h2 style="margin-top:0" data-i="replyDoneTitle"></h2><p data-i="replyDone"></p></section>
+</div>
   <section class="done" id="done" aria-live="polite">
     <h2 style="margin-top:0" data-i="doneTitle"></h2>
     <p><span data-i="doneNo"></span> <span class="no" id="ticket">—</span></p>
@@ -138,7 +152,7 @@ button.send:disabled{opacity:.6;cursor:wait}
 const SCHOOL = {ar:"مدرسة دار العلوم الخاصة", en:"Dar Al-Uloom Private School"};
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxtCt_QvqDOP9aC4aa-ybszEcEbinjI2PsxzvidDktELcBCcsQZJGsAybO5_cOFTVMk/exec";
 const STAFF = "معلم / إداري";   // قيمة الصف التي لا تحتاج شعبة
-const SCHOOL_DOMAINS = [];   // اختياري: نطاق حساب الوزارة إن عرفته لتنبيه أدق، مثل ["example.gov"]. غير ضروري لأن أي بريد غير Gmail مرفوض   // رابط Web App من Apps Script
+const SCHOOL_DOMAINS = [];   // اختياري: نطاق حساب الوزارة إن عرفته لتنبيه أدق، مثل ["example.gov"]. غير ضروري لأن أي بريد غير Gmail مرفوض
 // en = الاسم بالإنجليزية، icon / icon_en = الحرف داخل الأيقونة
 const PLATFORMS = [
   {name:"LMS", icon:"L"},
@@ -161,6 +175,10 @@ ar:{title:"الدعم الفني",eyebrow:"مركز الدعم الفني",lead:
  trust1:"رد خلال 24 ساعة عمل",trust2:"إشعار على بريدك عند الحل",trust3:"لن نطلب كلمة المرور أبداً",step1:"اختر المنصة",step2:"أخبرنا بالمشكلة",
  notice:"لا تكتب كلمة المرور في هذا النموذج. لن يطلبها منك أحد.",name:"اسم الطالب الثلاثي",role:"صفتك",grade:"الصف",platform:"المنصة",email:"البريد الشخصي للتواصل (Gmail) – إجباري",
  section:"الشعبة",
+ replyLead:"ردّك على طلب الدعم يُسجَّل في طلبك مباشرة ويصل فريق الدعم.",replyTitle:"الرد على طلبك",replyTicket:"رقم الطلب:",replyMsgLabel:"رسالة فريق الدعم",
+ replyText:"ردّك",replyTextHint:"اكتب المعلومات المطلوبة. لا تكتب كلمة المرور.",replyShot:"صورة (اختياري)",replySend:"إرسال الرد",
+ replyDoneTitle:"تم إرسال ردك",replyDone:"وصل ردك إلى فريق الدعم وسيراجعه الموظف المختص. سنتواصل معك عند حل الطلب.",
+ replyBad:"هذا الرابط غير صالح أو منتهي. تواصل مع فريق الدعم.",errReplyEmpty:"اكتب ردك أو أرفق صورة.",
  errMulti:"ينقصك {n} حقول إجبارية، وهي مظلّلة بالأحمر.",
  nameDefault:"الاسم الثلاثي",nameStudent:"اسم الطالب الثلاثي",nameParent:"اسم الطالب الثلاثي (ابنك / ابنتك)",nameTeacher:"اسم المعلم",
  nameHintParent:"اكتب اسم الطالب وليس اسمك.",nameHintTeacher:"اكتب اسمك الكامل.",
@@ -180,6 +198,10 @@ en:{title:"Tech Support",eyebrow:"Technical support center",lead:"Choose the pla
  trust1:"Reply within 24 working hours",trust2:"Email when it's fixed",trust3:"We never ask for your password",step1:"Choose the platform",step2:"Tell us about the problem",
  notice:"Don't write your password in this form. No one will ask for it.",name:"Student's full name (three names)",role:"You are",grade:"Grade",platform:"Platform",email:"Personal email for contact (Gmail) – required",
  section:"Section",
+ replyLead:"Your reply is recorded directly on your request and reaches the support team.",replyTitle:"Reply to your request",replyTicket:"Ticket number:",replyMsgLabel:"Message from the support team",
+ replyText:"Your reply",replyTextHint:"Write the information requested. Never write your password.",replyShot:"Image (optional)",replySend:"Send reply",
+ replyDoneTitle:"Your reply was sent",replyDone:"Your reply reached the support team and the assigned staff member will review it. We will contact you when the request is solved.",
+ replyBad:"This link is invalid or has expired. Please contact the support team.",errReplyEmpty:"Write your reply or attach an image.",
  errMulti:"{n} required fields are missing. They're highlighted in red.",
  nameDefault:"Full name (three names)",nameStudent:"Student's full name (three names)",nameParent:"Your child's full name (three names)",nameTeacher:"Teacher's name",
  nameHintParent:"Write the student's name, not your own.",nameHintTeacher:"Enter your full name.",
@@ -241,7 +263,7 @@ function applyLang(){
   document.title = t("title") + " – " + sc; $("school").textContent = t("title") + " – " + sc;
   $("logo").alt = t("logoAlt");
   $("lang").textContent = t("langBtn"); $("lang").setAttribute("aria-label", t("langLabel")); $("lang").title = t("langLabel");
-  $("btn").textContent = t("send");
+  $("btn").textContent = t("send"); $("rBtn").textContent = t("replySend");
   fillSel("role", OPTS.role.map(([v, e]) => [v, e]), true);
   fillSel("grade", GRADES.map(([v, e]) => [v, e]), true);
   fillSel("section", [["1","1"],["2","2"],["3","3"],["4","4"]], true);
@@ -276,7 +298,14 @@ function syncSection(){
 }
 $("grade").addEventListener("change", syncSection);
 $("platform").onchange = e => choose(e.target.value);
+const QS = new URLSearchParams(location.search), RT = QS.get("ticket"), RK = QS.get("k"), REPLY = !!(RT && RK);
+if (REPLY) {
+  document.querySelector(".lead").dataset.i = "replyLead";
+  document.querySelector(".trust").style.display = "none";
+  $("reqView").style.display = "none"; $("replyView").style.display = "block";
+}
 applyLang();
+if (REPLY) loadReply();
 const pre = new URLSearchParams(location.search).get("platform");
 if (pre && PLATFORMS.some(p => p.name === pre)) choose(pre);
 
@@ -304,6 +333,35 @@ function reject(list){
   const el = $(ids[0]); el.scrollIntoView({behavior:"smooth", block:"center"});
   try { el.focus({preventScroll:true}); } catch (x) {}
 }
+function rfail(m){ const e = $("rErr"); e.className = "msg err"; e.textContent = m; }
+async function loadReply(){
+  if (!SCRIPT_URL) return rfail(t("errNoUrl"));
+  try {
+    const r = await fetch(SCRIPT_URL + "?ticket=" + encodeURIComponent(RT) + "&k=" + encodeURIComponent(RK)), j = await r.json();
+    if (!j.ok) throw new Error("bad");
+    $("rTicket").textContent = j.ticket;
+    if (j.message) { $("rMsg").textContent = j.message; $("rMsgBox").style.display = "block"; }
+  } catch (e) { $("rf").style.display = "none"; rfail(t("replyBad")); }
+}
+$("rf").addEventListener("submit", async e => {
+  e.preventDefault(); $("rErr").className = "msg"; $("rText").removeAttribute("aria-invalid");
+  const text = $("rText").value.trim(), file = $("rShot").files[0];
+  if (!text && !file) { $("rText").setAttribute("aria-invalid", "true"); return rfail(t("errReplyEmpty")); }
+  if (file && !/^image\//.test(file.type)) return rfail(t("errFile"));
+  if (!SCRIPT_URL) return rfail(t("errNoUrl"));
+  const body = { action: "reply", ticket: RT, k: RK, text };
+  $("rBtn").disabled = true; $("rBtn").textContent = t("sending");
+  try {
+    if (file) body.image = await shrink(file);
+    const r = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(body) });
+    let j = { ok: true }; try { j = await r.json(); } catch (x) {}
+    if (!j.ok) throw new Error(j.error || "");
+    $("rf").style.display = "none"; $("rDone").style.display = "block"; $("rDone").scrollIntoView({behavior:"smooth"});
+  } catch (err) {
+    rfail(t("errSend") + (err.message ? " (" + err.message + ")" : "."));
+    $("rBtn").disabled = false; $("rBtn").textContent = t("replySend");
+  }
+});
 function bad(id, key){
   const el = $(id); el.setAttribute("aria-invalid", "true"); fail(t(key));
   el.scrollIntoView({behavior:"smooth", block:"center"});
